@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スマホデジタル会員証 試作</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#152238;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#173c69;color:white;padding:20px 16px}header h1{margin:0;font-size:1.25rem}header p{margin:6px 0 0;opacity:.85;font-size:.9rem}
+main{max-width:760px;margin:0 auto;padding:16px}.notice{background:#fff3d5;border:1px solid #f1d48a;padding:12px;border-radius:12px;margin:12px 0;font-size:.9rem}
+.steps{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}.step{background:#e1e8f1;padding:7px 10px;border-radius:20px;font-size:.82rem}.step.active{background:#173c69;color:white}
+.panel{background:white;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #0c24420d}h2{font-size:1.05rem;margin:0 0 14px}label{display:block;font-weight:600;margin:12px 0 6px;font-size:.9rem}
+input,select,button{font:inherit}input[type=text],input[type=email],input[type=date],select{width:100%;padding:11px;border:1px solid #c8d2df;border-radius:10px}input[type=file]{display:block;width:100%;padding:8px;border:1px dashed #c8d2df;border-radius:10px;background:#fafcff}
+button{border:0;border-radius:11px;padding:12px 15px;cursor:pointer;font-weight:650}.primary{background:#173c69;color:white}.secondary{background:#e8edf4;color:#173c69}.danger{background:#9c3030;color:white}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1;min-width:150px}
+.preview{max-width:100%;max-height:240px;display:none;margin:10px auto;border-radius:10px;object-fit:contain;background:#f0f3f7}.muted{color:#617087;font-size:.86rem}.status{padding:12px;border-radius:12px;background:#f1f5fa;margin:10px 0}.approved{background:#e3f5e8;color:#14532d}.hold{background:#fff3d5;color:#765000}
+.card{background:linear-gradient(145deg,#183b69,#28669c);color:#fff;border-radius:20px;padding:20px;max-width:480px;margin:12px auto;box-shadow:0 12px 26px #173c6930}.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.card-title{font-size:1.12rem;font-weight:800}.verified{background:#d7f4df;color:#13542c;border-radius:20px;padding:5px 9px;font-size:.76rem;font-weight:700}.card-body{display:flex;gap:14px;align-items:center;margin-top:18px}.portrait{width:92px;height:112px;object-fit:cover;border-radius:12px;background:#e8eef5}.qr{background:white;padding:8px;border-radius:12px;width:128px;height:128px;object-fit:contain}.card-meta{font-size:.9rem;line-height:1.8}.member-number{font-size:1.05rem;font-weight:800;letter-spacing:.04em}.hidden{display:none}footer{text-align:center;color:#617087;padding:20px;font-size:.8rem}
+</style></head><body>
+<header><h1>スマホデジタル会員証</h1><p>会員登録・本人確認・会員証発行 試作プロトタイプ</p></header>
+<main>
+<div class="notice"><strong>試作モード：</strong>このアプリは画面・操作の確認用です。本人確認、顔照合、身分証の真偽判定、QRの実認証、サーバー保存は実行しません。入力した画像はこのブラウザ画面でプレビューするだけです。</div>
+<div class="steps"><span class="step active" id="step1">1 登録</span><span class="step" id="step2">2 写真</span><span class="step" id="step3">3 試験判定</span><span class="step" id="step4">4 会員証</span></div>
+<section class="panel" id="registration"><h2>① 会員登録</h2>
+<label for="fullName">氏名</label><input id="fullName" type="text" placeholder="氏名を入力">
+<label for="birth">生年月日</label><input id="birth" type="date">
+<label for="email">メールアドレス</label><input id="email" type="email" placeholder="example@example.jp">
+<label><input type="checkbox" id="consent"> 利用目的・個人情報の取扱いに同意する（試作表示）</label>
+<div class="row"><button class="primary" id="toPhotos">登録内容を確認して写真撮影へ</button></div>
+<p class="muted" id="regError"></p></section>
+<section class="panel hidden" id="photos"><h2>② 身分証・顔写真</h2>
+<label for="idPhoto">身分証画像（表面）</label><input id="idPhoto" type="file" accept="image/*" capture="environment"><img id="idPreview" class="preview" alt="身分証プレビュー">
+<label for="selfie">本人の顔写真</label><input id="selfie" type="file" accept="image/*" capture="user"><img id="selfiePreview" class="preview" alt="顔写真プレビュー">
+<p class="muted">撮影ボタンでは端末のカメラ起動を促します。ブラウザや端末によってファイル選択画面になる場合があります。</p>
+<div class="row"><button class="secondary" id="backReg">戻る</button><button class="primary" id="testVerify">試作判定を実行</button></div>
+<p class="muted" id="photoError"></p></section>
+<section class="panel hidden" id="result"><h2>③ 試作判定結果</h2><div id="resultStatus" class="status hold">未判定</div><p class="muted">実際の本人確認サービスと接続していないため、ここでの承認はデモ上の操作です。</p>
+<div class="row"><button class="secondary" id="recapture">撮影し直す</button><button class="primary" id="issueCard">デモ会員証を発行</button></div></section>
+<section class="panel hidden" id="cardPanel"><h2>④ デジタル会員証</h2><div class="card" id="memberCard"><div class="card-top"><div><div class="card-title">デジタル会員証</div><div class="muted" style="color:#d9e7f6">MEMBERSHIP CARD</div></div><span class="verified">DEMO・未認証</span></div><div class="card-body"><img class="portrait" id="cardPortrait" alt="登録顔写真"><div class="card-meta"><div id="cardName" style="font-weight:800;font-size:1.1rem"></div><div class="member-number" id="memberNo"></div><div>会員種別：仮会員</div><div>発行日：<span id="issuedDate"></span></div><div>状態：試作発行</div></div><img class="qr" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAK4AAACuCAIAAAAgbqG5AAADJ0lEQVR4nO3dQW7jIABA0WY0979yZ/N3lkaUAHaj99aJnUZfKNTYvL6/v7/g6+vP3R+Ap5ACkQKRApECkQKRApECkQKRApEC+Tvyotfrtftz/Mf1Ksn184y8Zu7II+8a8bTv8MqoQKRApECkQKRAhmYQV/vWPu37DT9yrpEjr/qE936HV0YFIgUiBSIFIgUyOYO4mvvVuu//+XPXF+bOtcrJ7/DKqECkQKRApECkQJbNIE4amR3MrXTad1Xi+YwKRApECkQKRArkV84grk7OKT6VUYFIgUiBSIFIgSybQZx8KuyqVUxzc4p9f+m9T9Y1KhApECkQKRApkMkZxNP+M7/veU0jPmPtk1GBSIFIgUiBSIG8PmNHuVW/xk8+3/VpjApECkQKRApECmRyP4h9q332/WI/eSf1ve+aO7JRgUiBSIFIgUiBDM0gVs0FVv3Wvfe5rCPHGfm79q2qmmNUIFIgUiBSIFIgQ6uYPmOd/4jn73+9785uowKRApECkQKRApmcQczZt5f03LlOPmfp5J3dV1Yx8QNSIFIgUiBSIJOrmFatI3raSp6re9dinXzGlFGBSIFIgUiBSIEc3Q9i1Y4MI2efuxNhzqo7u+fetWrOZVQgUiBSIFIgUiCTz2K6910n71Y4eSfCvk84wqhApECkQKRApECW7QfxtCe+Xt17Z8TJ1Vlzn9moQKRApECkQKRAll2DOHmvxMjZ584195p9Vl1tcSc1PyAFIgUiBSIFsnE/iJPvulp1nWLf9Y6rVTvczTEqECkQKRApECmQjfdBrLJvp+Z9x5k78txxrqxi4i1SIFIgUiBSIJPPYjq5b8LI2ffNcZ62F8a+uzmMCkQKRApECkQKZNnTXE+u9hk5zqr7BeZec/Kqjae5spgUiBSIFIgUyLIZxNN8xtxkjlVMvEUKRApECkQK5FfOIO59NtSIe1d5WcXEW6RApECkQKRAju5J/bRzzT0ndm7N0sn7pu0ox1ukQKRApECkQIZ2lHvas5hW/WJ/2u7S957LqECkQKRApECkQJbtSc1vZ1QgUiBSIFIgUiBSIFIgUiBSIFIgUiD/AFh4kI0aTe+SAAAAAElFTkSuQmCC" alt="デモ用QRコード"></div></div>
+<p class="notice">QRコードの内容は固定の試験用文字列です。会員確認・入場許可・本人認証には使用できません。</p>
+<div class="row"><button class="secondary" id="restart">最初から</button><button class="primary" id="printCard">会員証を印刷</button></div></section>
+</main><footer>単一HTMLのローカル試作／本番の本人確認機能は未接続</footer>
+<script>
+const el=id=>document.getElementById(id);
+function show(which){['registration','photos','result','cardPanel'].forEach(id=>el(id).classList.toggle('hidden',id!==which));}
+function setStep(n){[1,2,3,4].forEach(i=>el('step'+i).classList.toggle('active',i===n));}
+function preview(input,img){input.addEventListener('change',()=>{const f=input.files[0];if(!f)return;const u=URL.createObjectURL(f);img.src=u;img.style.display='block';});}
+preview(el('idPhoto'),el('idPreview'));preview(el('selfie'),el('selfiePreview'));
+el('toPhotos').onclick=()=>{if(!el('fullName').value.trim()||!el('birth').value||!el('email').value.trim()||!el('consent').checked){el('regError').textContent='氏名・生年月日・メール・同意を入力してください。';return;}el('regError').textContent='';show('photos');setStep(2);};
+el('backReg').onclick=()=>{show('registration');setStep(1);};
+el('testVerify').onclick=()=>{if(!el('idPhoto').files.length||!el('selfie').files.length){el('photoError').textContent='身分証と顔写真の両方を選択してください。';return;}el('photoError').textContent='';show('result');setStep(3);el('resultStatus').textContent='試作操作で承認（本人確認未実施）';el('resultStatus').className='status approved';};
+el('recapture').onclick=()=>{show('photos');setStep(2);};
+el('issueCard').onclick=()=>{const name=el('fullName').value.trim();el('cardName').textContent=name;el('memberNo').textContent='DEMO-'+Math.random().toString(36).slice(2,8).toUpperCase();el('issuedDate').textContent=new Date().toLocaleDateString('ja-JP');el('cardPortrait').src=el('selfiePreview').src;show('cardPanel');setStep(4);};
+el('restart').onclick=()=>{location.reload();};
+el('printCard').onclick=()=>{window.print();};
+</script></body></html>
