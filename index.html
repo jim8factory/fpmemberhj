@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スマホデジタル会員証 Stage 37</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#152238;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#173c69;color:white;padding:20px 16px}header h1{margin:0;font-size:1.25rem}header p{margin:6px 0 0;opacity:.85;font-size:.9rem}
+main{max-width:760px;margin:0 auto;padding:16px}.notice{background:#fff3d5;border:1px solid #f1d48a;padding:12px;border-radius:12px;margin:12px 0;font-size:.9rem}
+.steps{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}.step{background:#e1e8f1;padding:7px 10px;border-radius:20px;font-size:.82rem}.step.active{background:#173c69;color:white}
+.panel{background:white;border-radius:16px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #0c24420d}h2{font-size:1.05rem;margin:0 0 14px}label{display:block;font-weight:600;margin:12px 0 6px;font-size:.9rem}
+input,select,button{font:inherit}input[type=text],input[type=email],input[type=date],select{width:100%;padding:11px;border:1px solid #c8d2df;border-radius:10px}input[type=file]{display:block;width:100%;padding:8px;border:1px dashed #c8d2df;border-radius:10px;background:#fafcff}
+button{border:0;border-radius:11px;padding:12px 15px;cursor:pointer;font-weight:650}.primary{background:#173c69;color:white}.secondary{background:#e8edf4;color:#173c69}.danger{background:#9c3030;color:white}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.row button{flex:1;min-width:150px}
+.preview{max-width:100%;max-height:240px;display:none;margin:10px auto;border-radius:10px;object-fit:contain;background:#f0f3f7}.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.compare-box{border:1px solid #d5deea;border-radius:12px;padding:10px;background:#f9fbfe;text-align:center}.compare-box img{width:100%;max-height:220px;object-fit:contain;border-radius:8px;display:none}.compare-title{font-weight:700;font-size:.9rem;margin-bottom:6px}.muted{color:#617087;font-size:.86rem}.status{padding:12px;border-radius:12px;background:#f1f5fa;margin:10px 0}.approved{background:#e3f5e8;color:#14532d}.hold{background:#fff3d5;color:#765000}
+.card{background:linear-gradient(145deg,#183b69,#28669c);color:#fff;border-radius:20px;padding:20px;max-width:480px;margin:12px auto;box-shadow:0 12px 26px #173c6930}.card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.card-title{font-size:1.12rem;font-weight:800}.verified{background:#d7f4df;color:#13542c;border-radius:20px;padding:5px 9px;font-size:.76rem;font-weight:700}.card-body{display:flex;gap:14px;align-items:center;margin-top:18px}.portrait{width:92px;height:112px;object-fit:cover;border-radius:12px;background:#e8eef5}.qr{background:white;padding:8px;border-radius:12px;width:128px;height:128px;display:flex;align-items:center;justify-content:center;overflow:hidden}.qr img,.qr canvas{max-width:112px;max-height:112px}.card-meta{font-size:.9rem;line-height:1.8}.member-number{font-size:1.05rem;font-weight:800;letter-spacing:.04em}.hidden{display:none}button:disabled{opacity:.45;cursor:not-allowed}footer{text-align:center;color:#617087;padding:20px;font-size:.8rem}
+</style><script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/build/commonjs/face-api.min.js"></script><script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script><script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head><body>
+<header><h1>スマホデジタル会員証</h1><p>本人確認結果・管理者審査・会員証発行をサーバーで分離</p></header>
+<main>
+<div class="notice"><strong>本人確認必須：</strong>身分証の顔写真と自撮り写真を顔照合エンジンで比較します。照合合格と管理者承認の両方が揃わない限り会員証は発行できません。試作では顔照合ライブラリとモデルを外部CDNから読み込みます。本人確認APIが合格を返しても、管理者承認までは発行できません。本人確認事業者が未接続の場合はサーバーが処理を拒否します。</div>
+<section class="panel" id="apiPanel"><h2>本人確認サーバー接続</h2><p class="muted">本人確認の最終判定はサーバーで行います。同一オリジンの <code>/api/identity/verify</code> に身分証・切り出した顔写真・自撮り・OCR項目を送信し、サーバーが顔照合・生体検知・身分証真正性を判定します。結果は管理者審査待ちとして保存し、別工程の管理者承認後にのみ発行できます。</p><div id="apiStatus" class="status hold" aria-live="polite">API未接続。本人確認および会員証発行は停止中です。</div></section>
+<div class="steps"><span class="step active" id="step1">1 登録</span><span class="step" id="step2">2 写真</span><span class="step" id="step3">3 サーバー本人確認</span><span class="step" id="step4">4 会員証</span></div>
+<section class="panel" id="registration"><h2>① 会員登録</h2>
+<label for="fullName">氏名</label><input id="fullName" type="text" placeholder="氏名を入力">
+<label for="birth">生年月日（本人確認書類から自動入力）</label><input id="birth" type="date">
+<label for="address">住所（本人確認書類から自動入力）</label><input id="address" type="text" placeholder="身分証OCRで自動入力">
+<label for="email">メールアドレス</label><input id="email" type="email" placeholder="example@example.jp">
+<label><input type="checkbox" id="consent"> 利用目的・個人情報の取扱いに同意する（試作表示）</label>
+<div class="row"><button class="primary" id="toPhotos">登録内容を確認して写真撮影へ</button></div>
+<p class="muted" id="regError"></p></section>
+<section class="panel hidden" id="photos"><h2>② 身分証・顔写真</h2>
+<label for="idPhoto">身分証画像（表面）</label><input id="idPhoto" type="file" accept="image/*" capture="environment"><img id="idPreview" class="preview" alt="身分証プレビュー">
+<div id="idCropPanel" class="status hold hidden"><strong>身分証の顔写真を切り出す</strong><p class="muted">画像上で顔写真部分をドラッグして範囲指定し、「顔写真を確定」を押してください。氏名欄などを含めず、顔写真だけを囲んでください。</p><canvas id="idCropCanvas" style="display:block;max-width:100%;height:auto;touch-action:none;border:1px solid #9aaabd;border-radius:8px;background:white"></canvas><div class="row"><button type="button" class="primary" id="confirmIdCrop">顔写真を確定</button><button type="button" class="secondary" id="resetIdCrop">範囲をやり直す</button></div><p class="muted" id="idCropStatus">顔写真の範囲をドラッグしてください。</p></div>
+<div id="ocrStatus" class="status hold" aria-live="polite">身分証を撮影・選択すると氏名・生年月日・住所のOCRを開始します。</div><button type="button" id="retryOcr">OCRを再実行</button>
+<p class="muted">OCRの読み取り結果は必ず本人が確認し、間違いがあれば修正してください。OCRだけでは書類の真偽や本人確認は確定しません。</p>
+<div id="ocrRawPanel" class="hidden"><details><summary>読み取った文字を確認</summary><pre id="ocrRawText" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div>
+<label for="selfie">本人の顔写真</label><input id="selfie" type="file" accept="image/*" capture="user"><img id="selfiePreview" class="preview" alt="顔写真プレビュー">
+<p class="muted">撮影ボタンでは端末のカメラ起動を促します。ブラウザや端末によってファイル選択画面になる場合があります。</p>
+<div class="compare-grid"><div class="compare-box"><div class="compare-title">A：切り出した身分証の顔写真</div><img id="compareId" alt="身分証顔写真"></div><div class="compare-box"><div class="compare-title">B：撮影した本人の顔</div><img id="compareSelfie" alt="本人撮影顔写真"></div></div>
+<div class="row"><button class="secondary" id="backReg">戻る</button><button class="primary" id="testVerify">顔照合を実行する</button></div>
+<p class="muted" id="photoError"></p></section>
+<section class="panel hidden" id="result"><h2>③ 顔照合結果</h2><div id="resultStatus" class="status hold">未照合</div><p class="muted">顔照合・生体検知・身分証真正性の最終判定はサーバー側で実施します。ブラウザ内の試作照合値だけで本人確認を合格にしません。</p><div class="status" id="faceMetrics">照合データなし</div><div class="row"><button class="secondary" id="recapture">撮影し直す</button><button class="primary" id="issueCard" disabled>本番本人認証完了まで発行停止</button></div></section>
+<section class="panel hidden" id="cardPanel"><h2>④ デジタル会員証</h2><div class="card" id="memberCard"><div class="card-top"><div><div class="card-title">デジタル会員証</div><div class="muted" style="color:#d9e7f6">MEMBERSHIP CARD</div></div><span class="verified">DEMO・未認証</span></div><div class="card-body"><img class="portrait" id="cardPortrait" alt="登録顔写真"><div class="card-meta"><div id="cardName" style="font-weight:800;font-size:1.1rem"></div><div class="member-number" id="memberNo"></div><div>会員種別：仮会員</div><div>発行日：<span id="issuedDate"></span></div><div>状態：有効（デモ）</div></div><div class="qr" id="memberQr" aria-label="会員専用QRコード"></div>
+<p class="notice">このQRはサーバー発行トークンです。利用時はサーバーに照会してください。</p>
+<div class="row"><button class="secondary" id="restart">最初から</button><button class="primary" id="printCard">会員証を印刷</button></div></section>
+<section class="panel" id="adminPanel"><h2>⑤ 管理者審査</h2><p class="muted">本人確認サーバーの3項目（顔照合・生体検知・身分証真正性）がすべて合格した申請だけ承認できます。承認操作は管理者APIに送信します。</p><div class="row"><button class="secondary" id="openAdmin">審査画面を開く</button></div><div id="adminArea" class="hidden"><label for="adminToken">管理者APIトークン（管理者のみ入力）</label><input id="adminToken" type="text" autocomplete="off" placeholder="管理者トークン"><div class="status hold" id="adminStatus">本人確認結果が届くと審査対象IDを表示します。</div><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:140px"><strong>身分証の顔写真</strong><img class="preview" id="adminIdImage" alt="管理者 身分証画像"></div><div style="flex:1;min-width:140px"><strong>本人撮影の顔写真</strong><img class="preview" id="adminSelfieImage" alt="管理者 本人顔写真"></div></div><p id="adminDecisionText" class="status hold">顔照合合格後に審査してください。</p><div class="row"><button class="primary" id="adminApprove">管理者承認</button><button class="danger" id="adminReject">否認（デモ）</button><button class="secondary" id="adminRecapture">再撮影依頼（デモ）</button></div><p class="muted">会員証発行には実顔照合合格と管理者承認の両方が必要です。</p></div></section>
+<section class="panel" id="memberDataPanel"><h2>⑥ 会員データ管理（ローカル試作）</h2><p class="muted">発行した会員の基本情報・デモ審査状態・発行日時をこのブラウザに保存して一覧表示します。身分証や顔写真画像は保存しません。別端末への共有・本番用の安全な保存ではありません。</p><div class="row"><button class="secondary" id="refreshMembers">一覧を更新</button><button class="danger" id="clearMembers">試作保存データを全消去</button></div><div id="memberList" class="status">保存された会員データはありません。</div></section>
+<section class="panel" id="qrCheckPanel"><h2>⑦ QR会員資格チェック（サーバー照合）</h2><p class="muted">QRに含まれるランダムトークンをサーバーへ送信し、会員状態を照会します。会員番号だけでは認証しません。</p><label for="qrMemberNo">QRトークン</label><input id="qrMemberNo" type="text" autocomplete="off" placeholder="会員証QRの内容を入力"><div class="row"><button class="primary" id="checkQr">会員資格を確認</button></div><div id="qrResult" class="status hold" aria-live="polite">未照会です。</div></section>
+<section class="panel" id="cameraQrPanel"><h2>⑧ QRカメラ読み取り</h2>
+<p class="muted">会員証QRを読み取り、読み取ったトークンをサーバーで照合します。カメラ利用にはHTTPSまたはlocalhostが必要です。</p>
+<video id="qrVideo" playsinline muted style="width:100%;max-height:300px;background:#101820;border-radius:12px;display:none"></video>
+<div class="row"><button class="primary" id="startQrCamera">カメラを起動してQRを読む</button><button class="secondary" id="stopQrCamera" disabled>カメラ停止</button></div>
+<div id="cameraQrResult" class="status hold" aria-live="polite">カメラ未起動です。</div>
+<p class="muted" id="qrSupportNote"></p>
+</section>
+</main><footer>第38段階：発行APIの管理者認証とQRサーバー照合を画面から接続</footer>
+<script>
+const el=id=>document.getElementById(id);
+function show(which){['registration','photos','result','cardPanel'].forEach(id=>el(id).classList.toggle('hidden',id!==which));}
+function setStep(n){[1,2,3,4].forEach(i=>el('step'+i).classList.toggle('active',i===n));}
+function preview(input,img){input.addEventListener('change',()=>{const f=input.files[0];if(!f)return;if(!f.type.startsWith('image/')){input.value='';alert('画像ファイルを選択してください。');return;}const u=URL.createObjectURL(f);img.onload=()=>{img.style.display='block';};img.onerror=()=>{img.style.display='none';alert('画像を開けません。別の画像を選んでください。');};img.src=u;});}
+preview(el('idPhoto'),el('idPreview'));preview(el('selfie'),el('selfiePreview'));
+let adminApproved=false;let adminRejected=false;let faceMatchPassed=false;let faceDistance=null;let serverVerification=null;
+// Fail-closed production gates: this prototype has no verified liveness or document-authenticity service.
+const livenessPassed=false; const documentAuthenticityPassed=false;
+function resetAdminDecision(){adminApproved=false;adminRejected=false;serverVerification=null;el('apiStatus').textContent='画像または登録情報が変更されました。再度サーバー本人確認が必要です。';el('apiStatus').className='status hold';el('adminDecisionText').textContent='サーバー本人確認の完了後に審査結果が反映されます。';el('adminDecisionText').className='status hold';el('issueCard').disabled=true;}
+let idCropRect=null,idCropImage=null,idCropScale=1,idCropDragging=false,idCropStart=null;
+function drawIdCrop(){const c=el('idCropCanvas');if(!idCropImage)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(idCropImage,0,0,c.width,c.height);if(idCropRect){ctx.save();ctx.strokeStyle='#e11d48';ctx.lineWidth=Math.max(3,c.width/500);ctx.setLineDash([10,6]);ctx.strokeRect(idCropRect.x,idCropRect.y,idCropRect.w,idCropRect.h);ctx.restore();}}
+function cropPoint(ev){const c=el('idCropCanvas'),r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(c.width,(ev.clientX-r.left)*c.width/r.width)),y:Math.max(0,Math.min(c.height,(ev.clientY-r.top)*c.height/r.height))};}
+el('idPhoto').addEventListener('change',async()=>{resetAdminDecision();const file=el('idPhoto').files[0];if(!file)return;idCropRect=null;idCropImage=new Image();idCropImage.onload=()=>{const maxW=1100;idCropScale=Math.min(1,maxW/idCropImage.naturalWidth);const c=el('idCropCanvas');c.width=Math.round(idCropImage.naturalWidth*idCropScale);c.height=Math.round(idCropImage.naturalHeight*idCropScale);el('idCropPanel').classList.remove('hidden');drawIdCrop();el('idCropStatus').textContent='顔写真の範囲をドラッグしてください。';el('compareId').removeAttribute('src');el('compareId').style.display='none';};idCropImage.src=el('idPreview').src;await runIdOcr(file);});
+el('idCropCanvas').addEventListener('pointerdown',ev=>{if(!idCropImage)return;idCropDragging=true;idCropStart=cropPoint(ev);idCropRect={x:idCropStart.x,y:idCropStart.y,w:0,h:0};el('idCropCanvas').setPointerCapture(ev.pointerId);drawIdCrop();});
+el('idCropCanvas').addEventListener('pointermove',ev=>{if(!idCropDragging||!idCropStart)return;const p=cropPoint(ev);idCropRect={x:Math.min(p.x,idCropStart.x),y:Math.min(p.y,idCropStart.y),w:Math.abs(p.x-idCropStart.x),h:Math.abs(p.y-idCropStart.y)};drawIdCrop();});
+function endIdCrop(ev){if(!idCropDragging)return;idCropDragging=false;const p=cropPoint(ev);idCropRect={x:Math.min(p.x,idCropStart.x),y:Math.min(p.y,idCropStart.y),w:Math.abs(p.x-idCropStart.x),h:Math.abs(p.y-idCropStart.y)};drawIdCrop();}
+el('idCropCanvas').addEventListener('pointerup',endIdCrop);el('idCropCanvas').addEventListener('pointercancel',endIdCrop);
+el('resetIdCrop').onclick=()=>{idCropRect=null;drawIdCrop();el('idCropStatus').textContent='範囲を選び直してください。';el('compareId').removeAttribute('src');el('compareId').style.display='none';resetAdminDecision();};
+el('confirmIdCrop').onclick=()=>{if(!idCropRect||idCropRect.w<20||idCropRect.h<20){el('idCropStatus').textContent='顔写真部分を十分な大きさで囲んでください。';return;}const scaleX=idCropImage.naturalWidth/el('idCropCanvas').width,scaleY=idCropImage.naturalHeight/el('idCropCanvas').height;const sx=Math.round(idCropRect.x*scaleX),sy=Math.round(idCropRect.y*scaleY),sw=Math.round(idCropRect.w*scaleX),sh=Math.round(idCropRect.h*scaleY);const out=document.createElement('canvas');out.width=sw;out.height=sh;out.getContext('2d').drawImage(idCropImage,sx,sy,sw,sh,0,0,sw,sh);el('compareId').src=out.toDataURL('image/jpeg',0.95);el('compareId').style.display='block';el('idCropStatus').textContent='身分証の顔写真を切り出しました。顔照合に使用します。';resetAdminDecision();};
+async function runIdOcr(file){
+ const status=el('ocrStatus');status.className='status hold';status.textContent='身分証を読み取り中…';
+ if(!window.Tesseract){status.textContent='OCRライブラリを読み込めませんでした。CDNへの接続を確認してページを再読み込みしてください。';return;}
+ try{
+   const result=await Tesseract.recognize(file,'jpn',{logger:m=>{if(m.status==='recognizing text')status.textContent=`OCR読み取り中：${Math.round((m.progress||0)*100)}%`; }});
+   const text=result.data.text||'';const parsed=parseJapaneseIdOcr(text);
+   if(parsed.name)el('fullName').value=parsed.name;
+   if(parsed.birth)el('birth').value=parsed.birth;
+   if(parsed.address)el('address').value=parsed.address;
+   const filled=[parsed.name,parsed.birth,parsed.address].filter(Boolean).length;
+   status.className=filled?'status approved':'status hold';
+   status.textContent=`OCR完了。自動入力 ${filled}/3項目（氏名・生年月日・住所）。読み取り結果を必ず確認・修正してください。${filled<3?'未取得項目は手入力してください。':''}`;
+   el('ocrRawText').textContent=text.trim()||'OCRテキストが取得できませんでした。';
+   el('ocrRawPanel').classList.remove('hidden');
+ }catch(err){status.className='status hold';status.textContent='OCRに失敗しました。画像を撮り直すか、情報を手入力してください。';}
+}
+function parseJapaneseIdOcr(raw){
+ const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ let name='',address='',birth='';
+ for(let i=0;i<lines.length;i++){
+   const line=lines[i];
+   if(!name && /(氏名|名前)/.test(line)){name=line.replace(/.*?(氏名|名前)[:：]?/,'').trim();if(!name&&lines[i+1])name=lines[i+1].trim();}
+   if(!address && /(住所|居住地)/.test(line)){address=line.replace(/.*?(住所|居住地)[:：]?/,'').trim();if(!address&&lines[i+1])address=lines[i+1].trim();}
+   if(!birth){
+     const m=line.match(/(\d{4})[年\/.-]\s*(\d{1,2})[月\/.-]\s*(\d{1,2})/);
+     if(m)birth=`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+     if(!birth){
+       const era=line.match(/(令和|平成|昭和)\s*(\d{1,2})年\s*(\d{1,2})月\s*(\d{1,2})日/);
+       if(era){const base={'令和':2018,'平成':1988,'昭和':1925}[era[1]];birth=`${base+Number(era[2])}-${era[3].padStart(2,'0')}-${era[4].padStart(2,'0')}`;}
+     }
+   }
+ }
+ return {name:name.replace(/^[：:\s]+/,'').trim(),address:address.replace(/^[：:\s]+/,'').trim(),birth};
+}
+el('retryOcr').addEventListener('click',()=>{const f=el('idPhoto').files[0];if(f)runIdOcr(f);else el('ocrStatus').textContent='先に身分証画像を選択してください。';});
+el('selfie').addEventListener('change',()=>{resetAdminDecision();if(el('selfie').files[0]){el('compareSelfie').src=el('selfiePreview').src;el('compareSelfie').style.display='block';}});
+el('toPhotos').onclick=()=>{if(!el('email').value.trim()||!el('consent').checked){el('regError').textContent='メールアドレスと利用目的への同意を入力してください。';return;}el('regError').textContent='';show('photos');setStep(2);};
+el('backReg').onclick=()=>{show('registration');setStep(1);};
+const FACE_MODEL_URL='https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
+async function loadFaceModels(){if(!window.faceapi)throw new Error('顔照合ライブラリが読み込まれていません。ネット接続を確認してください。');await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(FACE_MODEL_URL),faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODEL_URL),faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODEL_URL)]);}
+async function getFaceDescriptor(img,label){if(!img.complete||!img.naturalWidth||!img.naturalHeight)throw new Error(`${label}画像の読み込みが完了していません。画像を選び直してください。`);const detections=await faceapi.detectAllFaces(img,new faceapi.TinyFaceDetectorOptions({inputSize:608,scoreThreshold:0.25})).withFaceLandmarks().withFaceDescriptors();if(detections.length!==1)throw new Error(`${label}画像の顔検出数が${detections.length}人です。顔が1人だけ、大きく鮮明に写る画像を選んでください。`);const d=detections[0],box=d.detection.box;if(box.width<70||box.height<70)throw new Error(`${label}の顔が小さすぎます（検出枠 ${Math.round(box.width)}×${Math.round(box.height)}px）。顔が大きく写る画像を選んでください。`);return {descriptor:d.descriptor,score:d.detection.score,width:box.width,height:box.height};}
+el('testVerify').onclick=async()=>{
+ if(!el('idPhoto').files.length||!el('selfie').files.length){el('photoError').textContent='身分証と本人顔写真の両方を選択してください。';return;}
+ if(!el('fullName').value.trim()||!el('birth').value||!el('address').value.trim()){el('photoError').textContent='氏名・生年月日・住所を確認してください。';return;}
+ if(!el('compareId').complete||!el('compareId').naturalWidth||!el('compareSelfie').complete||!el('compareSelfie').naturalWidth){el('photoError').textContent='身分証の顔写真を切り出し、本人写真を選択してください。';return;}
+ el('photoError').textContent='';show('result');setStep(3);el('issueCard').disabled=true;faceMatchPassed=false;adminApproved=false;serverVerification=null;
+ el('resultStatus').textContent='身分証・顔写真を本人確認サーバーへ送信しています…';el('resultStatus').className='status hold';el('faceMetrics').textContent='サーバー側で顔照合・生体検知・身分証真正性を判定します。';
+ try{
+  // ブラウザ内の未検証しきい値で本人確認を確定・拒否しない。最終判定はサーバーのみ。
+  el('resultStatus').textContent='サーバーに本人確認を依頼しています…';
+  const cropBlob=await (await fetch(el('compareId').src)).blob();
+  const fd=new FormData();fd.append('identity_document',el('idPhoto').files[0]);fd.append('id_portrait_crop',cropBlob,'id-portrait.jpg');fd.append('selfie',el('selfie').files[0]);fd.append('full_name',el('fullName').value.trim());fd.append('birth_date',el('birth').value);fd.append('address',el('address').value.trim());fd.append('email',el('email').value.trim());
+  const response=await fetch('/api/identity/verify',{method:'POST',body:fd,credentials:'same-origin',headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error(`本人確認APIエラー（HTTP ${response.status}）`);
+  const data=await response.json();
+  const required=['face_match','liveness','document_authenticity'];
+  if(!data||required.some(k=>data[k]!==true)||data.status!=='pending_admin'||typeof data.verification_id!=='string'||!data.verification_id)throw new Error('本人確認3項目の合格、または審査IDが確認できません。発行は停止します。');
+  serverVerification=data;adminApproved=false;faceMatchPassed=true;
+  el('apiStatus').textContent='本人確認3項目は合格。管理者審査待ちです。承認されるまで会員証は発行されません。';el('apiStatus').className='status hold';
+  el('faceMetrics').textContent='本人確認サーバー合格：顔照合・生体検知・身分証真正性。管理者承認は未完了。';el('resultStatus').textContent='本人確認合格。現在は管理者審査待ちです。';el('resultStatus').className='status hold';
+  el('adminStatus').textContent='審査対象ID：'+data.verification_id;
+  el('adminDecisionText').textContent='管理者審査待ち。管理者が認証して承認してください。';el('adminDecisionText').className='status hold';
+  el('issueCard').disabled=true;el('issueCard').textContent='管理者承認後に発行';
+ }catch(err){faceMatchPassed=false;adminApproved=false;serverVerification=null;el('apiStatus').textContent='本人確認未完了：'+err.message+'。会員証は発行できません。';el('apiStatus').className='status hold';el('faceMetrics').textContent='サーバー確認失敗';el('resultStatus').textContent='本人確認を完了できません：'+err.message;el('resultStatus').className='status hold';el('adminDecisionText').textContent='未承認：サーバー確認が必要です。';el('adminDecisionText').className='status hold';}
+};
+el('recapture').onclick=()=>{show('photos');setStep(2);};
+el('issueCard').onclick=async()=>{
+ if(!serverVerification||!adminApproved||!faceMatchPassed){alert('発行停止：サーバー本人確認・生体検知・書類真正性・管理者承認がそろっていません。');return;}
+ el('issueCard').disabled=true;el('issueCard').textContent='発行処理中…';
+ try{
+  const response=await fetch('/api/membership/issue',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','Authorization':`Bearer ${el('adminToken').value.trim()}`},body:JSON.stringify({verification_id:serverVerification.verification_id})});
+  if(!response.ok)throw new Error(`会員証発行APIエラー（HTTP ${response.status}）`);
+  const card=await response.json();
+  if(card.status!=='active'||typeof card.member_number!=='string'||typeof card.qr_token!=='string'||!card.member_number||!card.qr_token)throw new Error('サーバー発行情報が不正です。');
+  el('cardName').textContent=el('fullName').value.trim();el('memberNo').textContent=card.member_number;el('issuedDate').textContent=card.issued_at?new Date(card.issued_at).toLocaleDateString('ja-JP'):new Date().toLocaleDateString('ja-JP');el('cardPortrait').src=el('selfiePreview').src;
+  el('memberQr').innerHTML='';if(!window.QRCode)throw new Error('QR生成ライブラリを読み込めません。');new QRCode(el('memberQr'),{text:card.qr_token,width:112,height:112,correctLevel:QRCode.CorrectLevel.M});
+  show('cardPanel');setStep(4);el('apiStatus').textContent='サーバー発行済み：会員番号 '+card.member_number;el('apiStatus').className='status approved';
+ }catch(err){el('apiStatus').textContent='発行失敗：'+err.message;el('apiStatus').className='status hold';alert('会員証を発行できません。'+err.message);el('issueCard').disabled=!adminApproved;el('issueCard').textContent=adminApproved?'サーバー発行を実行':'管理者承認後に発行';}
+};
+el('restart').onclick=()=>{location.reload();};
+el('printCard').onclick=()=>{window.print();};
+
+el('openAdmin').onclick=()=>{el('adminArea').classList.remove('hidden');if(el('idPreview').src)el('adminIdImage').src=el('idPreview').src;if(el('selfiePreview').src)el('adminSelfieImage').src=el('selfiePreview').src;el('adminIdImage').style.display=el('idPreview').style.display;el('adminSelfieImage').style.display=el('selfiePreview').style.display;};
+el('adminApprove').onclick=async()=>{
+ if(!serverVerification?.verification_id){el('adminDecisionText').textContent='承認対象の本人確認IDがありません。';return;}
+ const token=el('adminToken').value.trim();if(!token){el('adminDecisionText').textContent='管理者APIトークンを入力してください。';return;}
+ el('adminApprove').disabled=true;
+ try{const r=await fetch(`/api/admin/verifications/${encodeURIComponent(serverVerification.verification_id)}/approve`,{method:'POST',headers:{'Authorization':`Bearer ${token}`,'Accept':'application/json'}});const d=await r.json();if(!r.ok||d.admin_approved!==true)throw new Error(d.error||`HTTP ${r.status}`);
+ adminApproved=true;el('issueCard').disabled=false;el('issueCard').textContent='サーバー発行を実行';el('adminDecisionText').textContent='サーバー管理者承認済み。会員証発行が可能です。';el('adminDecisionText').className='status approved';el('apiStatus').textContent='本人確認と管理者承認が完了しました。';el('apiStatus').className='status approved';
+ }catch(e){adminApproved=false;el('issueCard').disabled=true;el('adminDecisionText').textContent='管理者承認失敗：'+e.message;el('adminDecisionText').className='status hold';}finally{el('adminApprove').disabled=false;}
+};
+el('adminReject').onclick=async()=>{adminApproved=false;adminRejected=true;el('issueCard').disabled=true;if(!serverVerification?.verification_id||!el('adminToken').value.trim()){el('adminDecisionText').textContent='審査IDまたは管理者トークンがありません。';return;}try{const r=await fetch(`/api/admin/verifications/${encodeURIComponent(serverVerification.verification_id)}/reject`,{method:'POST',headers:{'Authorization':`Bearer ${el('adminToken').value.trim()}`,'Accept':'application/json'}});const d=await r.json();if(!r.ok)throw new Error(d.error||`HTTP ${r.status}`);el('adminDecisionText').textContent='サーバー否認済み。会員証発行は禁止です。';el('adminDecisionText').className='status hold';}catch(e){el('adminDecisionText').textContent='否認処理失敗：'+e.message;}};
+el('adminRecapture').onclick=()=>{adminApproved=false;adminRejected=false;el('issueCard').disabled=true;el('adminDecisionText').textContent='再撮影依頼（デモ）：登録者に撮影のやり直しを案内する想定です。';el('adminDecisionText').className='status hold';show('photos');setStep(2);};
+
+const DEMO_MEMBER_STORAGE='membership_demo_records_v1';
+function readDemoMembers(){try{return JSON.parse(localStorage.getItem(DEMO_MEMBER_STORAGE)||'[]')}catch(e){return []}}
+function saveDemoMember(record){const records=readDemoMembers();records.unshift(record);localStorage.setItem(DEMO_MEMBER_STORAGE,JSON.stringify(records));}
+function renderMembers(){
+ const records=readDemoMembers();const target=el('memberList');
+ if(!records.length){target.className='status';target.textContent='保存された会員データはありません。';return;}
+ target.className='status';
+ target.innerHTML=records.map(r=>{const st=normalizeMemberStatus(r);return `<div style="padding:12px 4px;border-bottom:1px solid #dbe2eb"><strong>${escapeDemo(r.name)}</strong><br><span>${escapeDemo(r.memberNo)} ・ <b>${escapeDemo(statusText(st))}</b></span><br><span class="muted">審査：${escapeDemo(r.adminReview)}／照合：${escapeDemo(r.verification)}／発行：${escapeDemo(new Date(r.issuedAt).toLocaleString('ja-JP'))}</span><br><span class="muted">メール：${escapeDemo(r.email)}・生年月日：${escapeDemo(r.birth)}</span><label>会員状態を変更</label><select data-member-status="${escapeDemo(r.memberNo)}"><option value="active" ${st==='active'?'selected':''}>有効</option><option value="suspended" ${st==='suspended'?'selected':''}>停止</option><option value="expired" ${st==='expired'?'selected':''}>期限切れ</option><option value="withdrawn" ${st==='withdrawn'?'selected':''}>退会</option></select></div>`}).join('');
+}
+function normalizeMemberStatus(r){const allowed=['active','suspended','expired','withdrawn'];return allowed.includes(r.status)?r.status:(r.status==='試作発行'?'active':'expired');}
+function statusText(s){return ({active:'有効',suspended:'停止',expired:'期限切れ',withdrawn:'退会'})[s]||'不明';}
+targetMemberListEvents();
+function targetMemberListEvents(){el('memberList').addEventListener('change',e=>{const sel=e.target.closest('select[data-member-status]');if(!sel)return;const records=readDemoMembers();const rec=records.find(r=>r.memberNo===sel.dataset.memberStatus);if(!rec)return;rec.status=sel.value;rec.statusLabel=statusText(sel.value);localStorage.setItem(DEMO_MEMBER_STORAGE,JSON.stringify(records));renderMembers();});}
+async function validateQrToken(token,result){
+ if(!token){result.textContent='QRトークンを入力または読み取ってください。';result.className='status hold';return;}
+ result.textContent='サーバーで会員資格を確認しています…';result.className='status hold';
+ try{const r=await fetch('/api/membership/validate',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({qr_token:token})});const d=await r.json();if(!r.ok||d.valid!==true)throw new Error(d.error||`HTTP ${r.status}`);result.textContent=`認証OK：${d.name} 様／会員番号 ${d.member_number}。状態：有効`;result.className='status approved';}
+ catch(e){result.textContent='認証NG：'+e.message;result.className='status hold';}
+}
+el('checkQr').onclick=()=>validateQrToken(el('qrMemberNo').value.trim(),el('qrResult'));
+// QRトークンは個人情報や会員番号を含めず、暗号学的乱数で生成する試作用の不透明値
+function createOpaqueToken(){const b=new Uint8Array(24);if(!window.crypto?.getRandomValues)throw new Error('安全な乱数を利用できません');crypto.getRandomValues(b);return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');}
+let qrStream=null,qrScanTimer=null,qrDetector=null;
+const qrVideo=el('qrVideo');
+function validateScannedQr(raw){
+ const result=el('cameraQrResult');
+ validateQrToken(raw,result);
+}
+
+async function scanQrFrame(){
+ if(!qrStream||!qrDetector)return;
+ try{if(qrVideo.readyState>=2){const codes=await qrDetector.detect(qrVideo);if(codes.length){validateScannedQr(codes[0].rawValue);stopQrCamera();return;}}}catch(e){el('cameraQrResult').textContent='読み取り中です。QRを枠内に合わせてください。';}
+ qrScanTimer=setTimeout(scanQrFrame,250);
+}
+async function stopQrCamera(){
+ if(qrScanTimer){clearTimeout(qrScanTimer);qrScanTimer=null;}
+ if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null;}
+ qrVideo.srcObject=null;qrVideo.style.display='none';el('startQrCamera').disabled=false;el('stopQrCamera').disabled=true;
+}
+el('startQrCamera').onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){el('cameraQrResult').textContent='このブラウザではカメラを利用できません。HTTPS接続とカメラ対応ブラウザを確認してください。';return;}
+ if(!('BarcodeDetector' in window)){el('cameraQrResult').textContent='このブラウザはQR検出APIに未対応です。ChromeまたはEdgeの対応環境でお試しください。';return;}
+ try{qrDetector=new BarcodeDetector({formats:['qr_code']});qrStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});qrVideo.srcObject=qrStream;qrVideo.style.display='block';await qrVideo.play();el('startQrCamera').disabled=true;el('stopQrCamera').disabled=false;el('cameraQrResult').textContent='カメラ起動中：会員証のQRを映してください。';el('cameraQrResult').className='status';scanQrFrame();}
+ catch(e){await stopQrCamera();el('cameraQrResult').textContent='カメラを起動できません。カメラ権限・HTTPS接続・他アプリのカメラ使用状況を確認してください。';el('cameraQrResult').className='status hold';}
+};
+el('stopQrCamera').onclick=stopQrCamera;
+el('qrSupportNote').textContent=('BarcodeDetector' in window)?'このブラウザはQRカメラ読み取りに対応しています。':'このブラウザのQR検出APIは未対応です。対応ブラウザでご利用ください。';
+function escapeDemo(v){return String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));}
+el('refreshMembers').onclick=renderMembers;
+el('clearMembers').onclick=()=>{if(confirm('このブラウザに保存された試作会員データを全消去しますか？')){localStorage.removeItem(DEMO_MEMBER_STORAGE);renderMembers();}};
+renderMembers();
+</script></body></html>
